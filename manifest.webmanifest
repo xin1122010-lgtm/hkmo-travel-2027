@@ -1,1 +1,1 @@
-{"name":"我的旅行手帳","short_name":"旅行手帳","start_url":"./","scope":"./","display":"standalone","background_color":"#f5ede2","theme_color":"#b99a80","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{"name":"旅遊日誌","short_name":"旅遊日誌","start_url":"./","scope":"./","display":"standalone","background_color":"#f5ede2","theme_color":"#b99a80","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
