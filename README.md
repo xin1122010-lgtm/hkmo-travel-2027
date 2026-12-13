@@ -1,2 +1,13 @@
-# 2027 香港澳門互動式旅遊手冊
-PWA travel handbook.
+# 旅遊日誌 V4
+
+網站：https://xin1122010-lgtm.github.io/hkmo-travel-2027/
+
+V4 保留 V3 的行程、美食、住宿交通、分帳、清單、筆記、JSON 備份及 PWA 功能。新使用者首次開啟時不會建立範例旅行；每趟旅行都會建立獨立邀請網址，旅伴可共同編輯同步。
+
+既有 V3 使用者第一次在原裝置開啟新版時，網站會讀取 `travel-v2` 本機資料並上傳至 Supabase。請勿先清除瀏覽器網站資料；其他裝置需透過旅程邀請連結加入。
+
+## Supabase
+
+專案 `travel-journal` 使用 `supabase/migrations` 的 SQL 遷移檔。旅行資料表啟用 RLS，前端不具備資料表直接讀寫權；前端只可呼叫公開 RPC，RPC 驗證每趟旅行的 owner 或 invite 隨機權杖。Owner token 不會回傳給邀請者。
+
+前端使用 Supabase publishable key，沒有使用 service-role key。
