@@ -67,6 +67,7 @@ async function restoreTripFromCode() {
     } else if (!t._ownerToken) {
       t._accessToken = parsed.token; t._shared = true;
     }
+    unhideTripForDevice(parsed.id);
     db.active = parsed.id;
     localStorage.setItem('travel-v2',JSON.stringify(db));
     recoveryPanelOpen = false;
