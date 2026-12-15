@@ -11,3 +11,7 @@ V4 保留 V3 的行程、美食、住宿交通、分帳、清單、筆記、JSON
 專案 `travel-journal` 使用 `supabase/migrations` 的 SQL 遷移檔。旅行資料表啟用 RLS，前端不具備資料表直接讀寫權；前端只可呼叫公開 RPC，RPC 驗證每趟旅行的 owner 或 invite 隨機權杖。Owner token 不會回傳給邀請者。
 
 前端使用 Supabase publishable key，沒有使用 service-role key。
+
+## 旅程天氣
+
+旅程頁上方顯示目前天氣、體感溫度及三天預報。可選擇城市或搜尋其他城市，城市設定會隨旅程同步。使用定位需由裝置授權，約略座標僅用於向 Open-Meteo 查詢，不寫入旅程。天氣需要網路，資料由 [Open-Meteo](https://open-meteo.com/) 提供。預報依查詢當日開始，無法預測遠期旅遊日期的天氣。

@@ -1,0 +1,21 @@
+.weather-panel{max-width:720px;margin:14px auto 0;padding:0 16px;color:#594637}
+.weather-box{background:#fffaf4;border:1px solid #e3d1bd;border-radius:18px;padding:16px}
+.weather-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.weather-heading h2{margin:0;font-size:19px}
+.weather-heading button,.weather-options button{font-size:14px;padding:7px 10px}
+#weather-current{display:flex;align-items:center;gap:12px;margin:12px 0;min-height:42px}
+.weather-icon{font-size:36px;line-height:1.2}
+.weather-reading strong{font-size:21px}
+.weather-muted,#weather-status,.weather-help{font-size:13px;color:#806d5e}
+#weather-forecast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.weather-day{border:1px solid #e3d1bd;border-radius:10px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.weather-day small{font-size:12px}
+.weather-options{margin-top:10px}
+.weather-options summary{cursor:pointer;color:#79583e;font-size:14px}
+.weather-options form{display:flex;align-items:center;gap:6px;margin:8px 0}
+.weather-options form input{width:auto;flex:1;min-width:0;margin:0}
+#weather-presets,#weather-results,.weather-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#weather-results button{text-align:left;white-space:normal}
+#weather-message{font-size:13px}
+#weather-status{margin:8px 0 0}
+@media(max-width:360px){.weather-day{padding:5px 2px;font-size:12px}.weather-day small{font-size:11px}}
