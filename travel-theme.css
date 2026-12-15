@@ -1,0 +1,16 @@
+/* Warm paper, illustrated navigation and travel notebook details. */
+header.travel-header{position:relative;padding:14px 16px 24px;background:radial-gradient(ellipse at 50% 0%,#f5e8d5 0%,#e5d1bb 76%);border-bottom:1px solid #cdb397}
+.travel-art{display:block;width:min(100%,330px);height:auto;margin:0 auto 1px}
+.travel-eyebrow{display:block;font-size:11px;letter-spacing:.24em;font-weight:650;color:#765d49}
+.travel-header h1{font-family:Georgia,'Noto Serif TC','Songti TC',serif;font-size:clamp(32px,8vw,44px);letter-spacing:.13em;line-height:1.35;margin:5px 0;color:#594332}
+#subtitle{margin:2px 0 10px;color:#715944;font-size:14px}
+.travel-header #trips{width:min(100%,260px);vertical-align:middle}
+.travel-header button{vertical-align:middle;margin:3px 0}
+.travel-icon{width:23px;height:23px;flex:none;vertical-align:middle}
+#nav{justify-content:safe center;box-shadow:0 2px 6px #71523913}
+#nav button{display:inline-flex;align-items:center;gap:5px;padding:7px 10px}
+#nav .travel-icon{width:21px;height:21px}
+article h2 .travel-icon{width:20px;height:20px;margin-right:7px;color:#917156}
+.travel-footer{color:#765f4c;font-family:Georgia,'Noto Serif TC','Songti TC',serif;font-size:14px;letter-spacing:.07em;padding:18px 12px 26px}
+.footer-flourish{display:block;width:100px;height:15px;margin:0 auto 8px;color:#a68a6e}
+@media(max-width:480px){#nav{justify-content:flex-start}#nav button{flex-direction:column;gap:1px;font-size:13px;padding:6px 9px}.travel-art{width:min(100%,280px)}}
