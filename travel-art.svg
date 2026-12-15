@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 118" fill="none">
+<g stroke="#87694f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+<!-- A postcard and a little mountain -->
+<g transform="rotate(-9 81 62)">
+<rect x="38" y="29" width="88" height="63" rx="5" fill="#fff5e5"/>
+<path d="M45 36h74v43H45z" fill="#e8d9c4"/>
+<circle cx="102" cy="46" r="6" fill="#d9ad78" stroke="none"/>
+<path d="m45 72 20-24 15 17 10-12 29 23v3H45z" fill="#b5b99b"/>
+<path d="m58 56 7-8 7 8-5-2-3 3-3-2m23 3 6-5 7 6-5-1-3 2" stroke="#fff5e5"/>
+<path d="M48 85h26" stroke-width="1"/>
+</g>
+<!-- Suitcase -->
+<g transform="rotate(5 181 69)">
+<path d="M166 45v-7q0-5 5-5h17q5 0 5 5v7" fill="#e1bd95"/>
+<rect x="145" y="43" width="74" height="53" rx="9" fill="#ce9d73"/>
+<path d="M145 58h74M158 44v51m47-51v51" stroke="#88664c"/>
+<path d="M155 61h6v8h-6zm47 0h6v8h-6z" fill="#f5deba"/>
+<path d="m173 73 10-4 6 12-11 4z" fill="#f7e9cf"/>
+<path d="m177 75 5 4" stroke-width="1"/>
+</g>
+<!-- Camera -->
+<g transform="rotate(-8 257 76)">
+<rect x="227" y="61" width="58" height="32" rx="6" fill="#f6e5cb"/>
+<path d="m237 61 4-7h15l5 7m-33 12h55" fill="#ad8a6d"/>
+<circle cx="254" cy="77" r="12" fill="#e6cba8"/><circle cx="254" cy="77" r="7" fill="#a5afa3"/>
+<path d="M250 75q2-3 5-3m19-5h5" stroke="#fff5e5"/>
+</g>
+<!-- Botanical sprigs -->
+<g stroke="#788367">
+<path d="M293 92q17-26 26-62M301 77q-10-5-10-15 10 2 13 10m3-6q-7-8-4-17 8 4 8 12m3-9q-4-8 1-15 5 6 3 12m-14 25q11 0 17-8-9-2-15 4m7-15q9-1 13-9-8-1-11 4m4-13q8-4 9-11-7 2-8 7"/>
+<path d="M33 91Q21 76 21 57m7 25q-9-1-12-8 8 0 12 5m-4-9q-7-5-6-12 6 2 8 9m3 14q5-8 12-8-2 8-10 12"/>
+</g>
+<!-- Plane and flight path -->
+<path d="m242 24 20-8-9 15-4-6-7-1 14-5" fill="#f6e5cb"/>
+<path d="M232 25q-13 2-17 10-4 8 7 9" stroke-dasharray="2 4" stroke="#a88a71"/>
+<path d="M130 24v8m-4-4h8m145 9v7m-4-3h8M94 101l2 3 4 1-4 1-2 3-1-3-4-1 4-1z" stroke="#ac865e" stroke-width="1.2"/>
+</g></svg>
