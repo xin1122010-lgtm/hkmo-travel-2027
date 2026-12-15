@@ -5,6 +5,11 @@
     {name:'香港', lat:22.3193, lon:114.1694},
     {name:'澳門', lat:22.1987, lon:113.5439},
     {name:'台北', lat:25.0330, lon:121.5654},
+    {name:'新北', lat:25.0120, lon:121.4657},
+    {name:'桃園', lat:24.9937, lon:121.3010},
+    {name:'台中', lat:24.1618, lon:120.6469},
+    {name:'台南', lat:22.9929, lon:120.1880},
+    {name:'高雄', lat:22.6273, lon:120.3014},
     {name:'東京', lat:35.6762, lon:139.6503}
   ];
   const $w = id => document.getElementById(id);
@@ -18,7 +23,7 @@
   }
   function suggested(t) {
     if (valid(t.weatherLocation)) return t.weatherLocation;
-    const name = String(t.name || '');
+    const name = String(t.name || '').replace(/臺/g, '台');
     return presets.find(p => name.includes(p.name)) ||
       (/香港|hong.?kong/i.test(name) ? presets[0] : /澳門|macau|macao/i.test(name) ? presets[1] : null);
   }
