@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const states = new Map();
+  const previews = new Map();
   const kinds = {place:'景點',food:'美食',reflection:'旅程心得'};
   const node = (tag, text, cls) => {
     const el = document.createElement(tag);
@@ -18,6 +19,7 @@
       let author = '';
       try { author = localStorage.getItem('journal-author-' + id) || ''; } catch {}
       states.set(id, {entries:[], urls:{}, signedAt:0, signature:'', loadedAt:0, version:0,
+        deleting:new Set(),
         comments:[], commentDrafts:new Map(), commentOpen:new Map(), dirty:false,
         drafts:{photo:{kind:'place',title:'',author,note:'',files:[]},
           reflection:{kind:'reflection',title:'旅程心得',author,note:'',files:[]}},
@@ -83,14 +85,23 @@
       '<label>' + (reflection ? '心得標題' : '景點或店名') + '<input name="title" maxlength="120" required placeholder="' + (reflection ? '旅程心得' : '例如 大館、蘭芳園') + '"></label>' +
       '<label>分享者暱稱<input name="author" maxlength="40" required placeholder="輸入你的暱稱"></label>' +
       '<label>' + (reflection ? '這趟旅程的心得' : '心得與備註') + '<textarea name="note" rows="3" maxlength="4000" ' + (reflection ? 'required' : '') + ' placeholder="' + (reflection ? '分享這趟旅行的回憶、感想或推薦…' : '分享感想、推薦餐點或當天的小故事…') + '"></textarea></label>' +
+      '<div class="journal-pending"></div>' +
       '<label class="journal-file-label">上傳照片（最多 5 張）<input name="images" type="file" accept="image/*" multiple></label>' +
       '<small class="journal-files"></small><p class="journal-form-message" role="status"></p>' +
       '<button type="submit" class="journal-submit">新增紀錄</button> <button type="button" class="journal-cancel" hidden>取消編輯</button></form>';
   }
   function resetDraft(s, key) {
     const author = s.drafts[key].author;
+    for (const file of s.drafts[key].files || []) releasePreview(file);
     s.drafts[key] = {kind:key === 'photo' ? 'place' : 'reflection',
       title:key === 'photo' ? '' : '旅程心得', author, note:'',files:[]};
+  }
+  function releasePreview(file) {
+    if (previews.has(file)) { URL.revokeObjectURL(previews.get(file)); previews.delete(file); }
+  }
+  function previewUrl(file) {
+    if (!previews.has(file)) previews.set(file, URL.createObjectURL(file));
+    return previews.get(file);
   }
   function bindForm(t, s, key, host) {
     host.innerHTML = formMarkup(key === 'reflection');
@@ -103,6 +114,19 @@
     const files = control('images'), fileLabel = form.querySelector('.journal-file-label');
     const message = form.querySelector('.journal-form-message'), fileText = form.querySelector('.journal-files');
     const submit = form.querySelector('.journal-submit'), cancel = form.querySelector('.journal-cancel');
+    const pending = form.querySelector('.journal-pending');
+    const showPending = () => {
+      pending.replaceChildren();
+      for (const [index,file] of draft.files.entries()) {
+        const tile = node('div',null,'journal-pending-tile');
+        const image = node('img'); image.src = previewUrl(file); image.alt = file.name;
+        const remove = button('移除', () => {
+          releasePreview(file); draft.files.splice(index,1); s.messages[key] = ''; show();
+        });
+        remove.disabled = s.busy[key];
+        tile.append(image, node('small',file.name), remove); pending.append(tile);
+      }
+    };
     const show = () => {
       fileLabel.hidden = !!draft.id;
       fileText.textContent = draft.id ? '編輯文字會保留原有照片。' : draft.files.length ? '已選 ' + draft.files.length + ' 張 · ' + draft.files.map(f => f.name).join('、') : '';
@@ -112,11 +136,18 @@
         const field = control(name); if (field) field.disabled = s.busy[key];
       }
       submit.disabled = s.busy[key]; cancel.hidden = !draft.id; cancel.disabled = s.busy[key];
+      showPending();
     };
     files.addEventListener('change', () => {
       const picked = Array.from(files.files || []);
-      if (picked.length > 5) { files.value = ''; draft.files = []; s.messages[key] = '每則最多選擇 5 張照片。'; }
-      else { draft.files = picked; s.messages[key] = ''; }
+      const combined = [...draft.files];
+      for (const file of picked) {
+        if (!combined.some(f => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified))
+          combined.push(file);
+      }
+      draft.files = combined.slice(0,5);
+      files.value = '';
+      s.messages[key] = combined.length > 5 ? '每則最多 5 張，已保留前 5 張。' : '';
       show();
     });
     cancel.addEventListener('click', () => {
@@ -160,8 +191,56 @@
     document.body.append(dialog);
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open','');
   }
+  function showWall(t,s) {
+    if (!visible(t.id)) return;
+    const wall = document.getElementById('journal-wall');
+    if (!wall) return;
+    const photos = s.entries.flatMap(entry => (entry.image_paths || []).map(path => ({
+      path, title:entry.title, author:entry.author, id:entry.id, url:s.urls[path] || ''
+    })));
+    const signature = JSON.stringify([photos, [...s.deleting]]);
+    if (wall.dataset.signature === signature) return;
+    wall.dataset.signature = signature;
+    const card = node('article',null,'journal-wall-card');
+    card.append(node('h2','旅程照片牆'));
+    if (!photos.length) {
+      card.append(node('p','上傳後，照片會直接顯示在這裡。','journal-muted'));
+    } else {
+      const grid = node('div',null,'journal-wall-grid');
+      for (const photo of photos) {
+        const tile = node('div',null,'journal-wall-tile');
+        if (photo.url) {
+          const open = button('', () => lightbox(photo.url,photo.title), 'journal-thumb');
+          open.setAttribute('aria-label','放大 ' + photo.title + ' 的照片');
+          const image = node('img'); image.src = photo.url; image.alt = photo.title; image.loading = 'lazy';
+          open.append(image); tile.append(open);
+        } else tile.append(node('small','照片載入中','journal-muted'));
+        tile.append(node('small',photo.title + ' · ' + photo.author,'journal-muted'));
+        const remove = button(s.deleting.has(photo.path) ? '刪除中…' : '刪除照片', async () => {
+          if (s.deleting.has(photo.path) || !confirm('只刪除這張照片？心得與留言會保留。')) return;
+          s.deleting.add(photo.path); showWall(t,s);
+          try {
+            const result = await api(t,{action:'delete_photo',id:photo.id,path:photo.path});
+            if (result.entry) s.entries = s.entries.map(e => e.id === photo.id ? result.entry : e);
+            delete s.urls[photo.path]; s.version++; s.loadedAt = 0;
+            s.deleting.delete(photo.path); showWall(t,s);
+            if (result.cleanup === false) alert('照片已從旅程移除，雲端檔案清理尚未完成。');
+            await load(t,true);
+          } catch (err) {
+            s.deleting.delete(photo.path); showWall(t,s);
+            alert(err.message || '刪除失敗，請稍後重試。');
+            await load(t,true);
+          }
+        },'journal-photo-delete');
+        remove.disabled = s.deleting.has(photo.path); tile.append(remove); grid.append(tile);
+      }
+      card.append(grid);
+    }
+    wall.replaceChildren(card);
+  }
   function showEntries(t,s) {
     if (!visible(t.id)) return;
+    showWall(t,s);
     if (document.activeElement?.closest('.journal-comment-form')) { s.dirty = true; return; }
     s.dirty = false;
     for (const key of ['photo','reflection']) {
@@ -175,19 +254,11 @@
         article.append(node('strong', (kinds[entry.kind] || '') + ' · ' + entry.title),
           node('small',entry.author + ' · ' + new Date(entry.created_at).toLocaleDateString('zh-TW'), 'journal-muted'));
         if (entry.note) article.append(node('p',entry.note,'journal-note'));
-        const gallery = node('div',null,'journal-gallery');
-        for (const path of entry.image_paths || []) {
-          const url = s.urls[path];
-          if (!url) { gallery.append(node('small','照片載入中','journal-muted')); continue; }
-          const open = button('', () => lightbox(url,entry.title), 'journal-thumb');
-          open.setAttribute('aria-label','放大 ' + entry.title + ' 的照片');
-          const image = node('img'); image.src = url; image.alt = entry.title; image.loading = 'lazy';
-          open.append(image); gallery.append(open);
-        }
-        if (gallery.childNodes.length) article.append(gallery);
+        if (entry.image_paths?.length) article.append(node('small','照片 ' + entry.image_paths.length + ' 張 · 顯示於上方照片牆','journal-muted'));
         const actions = node('div',null,'journal-actions');
         actions.append(button('編輯', () => {
           if (s.busy[key]) return;
+          for (const file of s.drafts[key].files || []) releasePreview(file);
           s.drafts[key] = {id:entry.id,kind:entry.kind,title:entry.title,author:entry.author,note:entry.note,files:[]};
           s.messages[key] = '';
           const formHost = document.getElementById('journal-' + key + '-form');
@@ -297,3 +368,4 @@
     if (!document.hidden && tab === 5 && trip()) load(trip(),false);
   }, 30000);
 })();
+

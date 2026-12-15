@@ -182,6 +182,32 @@ Deno.serve(async (req: Request) => {
       if (!r.ok || !(await r.json()).length) throw new Failure(404, "找不到留言");
       return respond({ok:true});
     }
+    if (action === "delete_photo") {
+      const id = String(input.id || "");
+      const path = typeof input.path === "string" ? input.path : "";
+      if (!uuid.test(id) || !path.startsWith(trip + "/" + id + "/") ||
+          !path.endsWith(".jpg") || !uuid.test(path.slice((trip + "/" + id + "/").length, -4)))
+        throw new Failure(400, "照片編號錯誤");
+      const where = filter + "&id=eq." + id;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const rows = await readRows("select=" + columns + "&" + where);
+        if (!rows.length || !rows[0].image_paths.includes(path))
+          throw new Failure(404, "照片已刪除或找不到");
+        const paths: string[] = rows[0].image_paths;
+        // Compare the complete array so simultaneous photo removals cannot overwrite one another.
+        const match = encodeURIComponent("{" + paths.join(",") + "}");
+        const r = await api(table + "?" + where + "&image_paths=eq." + match, {
+          method: "PATCH", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ image_paths: paths.filter(p => p !== path), updated_at: new Date().toISOString() })
+        });
+        if (!r.ok) throw new Failure(503, "刪除照片失敗");
+        const changed = await r.json();
+        if (!changed.length) continue;
+        const cleaned = await removeFiles([path]).catch(() => false);
+        return respond({ entry: changed[0], cleanup: cleaned });
+      }
+      throw new Failure(409, "照片剛被其他旅伴修改，請重新整理後再試");
+    }
     if (action === "update" || action === "delete") {
       const id = String(input.id || "");
       if (!uuid.test(id)) throw new Failure(400, "紀錄編號錯誤");
@@ -221,3 +247,4 @@ Deno.serve(async (req: Request) => {
     return respond({ error: "服務暫時無法使用，請稍後重試" }, 500);
   }
 });
+
