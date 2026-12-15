@@ -1,6 +1,6 @@
 {
-  "name": "旅遊日誌",
-  "short_name": "旅遊日誌",
+  "name": "旅途拾光",
+  "short_name": "旅途拾光",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
