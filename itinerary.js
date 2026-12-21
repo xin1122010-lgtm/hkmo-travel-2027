@@ -20,10 +20,18 @@ function setItineraryDate(value) {
 }
 function renderItinerary(t) {
   const dates = [...new Set(t.events.map(e => e.date).filter(Boolean))].sort();
+  for (const h of tripHotels(t)) {
+    const start=Date.parse(h.checkIn+'T00:00:00Z'), end=Date.parse(h.checkOut+'T00:00:00Z');
+    for(let n=start;n<=end && n<start+366*86400000;n+=86400000) {
+      const date=new Date(n).toISOString().slice(0,10);
+      if(!dates.includes(date)) dates.push(date);
+    }
+  }
+  dates.sort();
   if (!dates.length && t.start) dates.push(t.start);
   let html = '<section class="itinerary"><div class="itinerary-heading"><h2>每日行程</h2>' +
     '<button type="button" class="itinerary-add" data-it-action="add">＋ 新增行程</button></div>';
-  if (t.hotel) html += '<div class="itinerary-hotel"><span aria-hidden="true">🏨</span> 住宿：' + esc(t.hotel) + '</div>';
+
   const selected = itineraryFilters.get(t.id) || dates[0] || 'all';
   const filter = selected === 'all' || dates.includes(selected) ? selected : dates[0] || 'all';
   const dateLabel = date => {
@@ -38,6 +46,11 @@ function renderItinerary(t) {
     const events = itineraryEventsForDate(t, date);
     html += '<section class="itinerary-day"><div class="itinerary-day-heading"><h3>' + esc(itineraryDateLabel(date)) +
       '</h3><button type="button" class="itinerary-day-add" data-it-action="add-day" data-date="' + esc(date) + '">＋</button></div>';
+    const stays=hotelOnDate(t,date);
+    const checkouts=tripHotels(t).filter(h=>h.checkOut===date);
+    for(const h of stays) html += '<div class="itinerary-hotel">🏨 '+(h.checkIn===date?'入住':'住宿')+' · '+esc(h.name)+
+      (h.note?'<small class="lodging-note">'+esc(h.note)+'</small>':'')+'</div>';
+    for(const h of checkouts) html += '<div class="itinerary-checkout">退房 · '+esc(h.name)+'</div>';
     if (!events.length) html += '<p class="itinerary-empty">當天尚無行程</p>';
     events.forEach((e, i) => {
       const details = [e.transport, e.duration ? '停留 ' + e.duration : ''].filter(Boolean).join(' · ');
