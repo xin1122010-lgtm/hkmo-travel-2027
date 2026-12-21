@@ -13,14 +13,28 @@ function itineraryDateLabel(date) {
   if (Number.isNaN(d.getTime())) return date || '日期未定';
   return date.replaceAll('-', '/') + ' · 週' + '日一二三四五六'[d.getDay()];
 }
+const itineraryFilters = new Map();
+function setItineraryDate(value) {
+  const t = trip();
+  if (t) { itineraryFilters.set(t.id,value); render(0); }
+}
 function renderItinerary(t) {
   const dates = [...new Set(t.events.map(e => e.date).filter(Boolean))].sort();
   if (!dates.length && t.start) dates.push(t.start);
   let html = '<section class="itinerary"><div class="itinerary-heading"><h2>每日行程</h2>' +
     '<button type="button" class="itinerary-add" data-it-action="add">＋ 新增行程</button></div>';
   if (t.hotel) html += '<div class="itinerary-hotel"><span aria-hidden="true">🏨</span> 住宿：' + esc(t.hotel) + '</div>';
+  const selected = itineraryFilters.get(t.id) || dates[0] || 'all';
+  const filter = selected === 'all' || dates.includes(selected) ? selected : dates[0] || 'all';
+  const dateLabel = date => {
+    const day = Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse((t.start || '') + 'T00:00:00Z')) / 86400000);
+    return (Number.isFinite(day) && day >= 0 ? 'Day ' + (day + 1) + ' · ' : '') + itineraryDateLabel(date);
+  };
+  if (dates.length) html += '<label class="itinerary-filter">選擇天數<select aria-label="選擇行程天數" onchange="setItineraryDate(this.value)">' +
+    '<option value="all"' + (filter === 'all' ? ' selected' : '') + '>全部天數</option>' +
+    dates.map(d => '<option value="' + esc(d) + '"' + (filter === d ? ' selected' : '') + '>' + esc(dateLabel(d)) + '</option>').join('') + '</select></label>';
   if (!dates.length) html += '<p class="itinerary-empty">還沒有行程，新增一筆開始安排。</p>';
-  for (const date of dates) {
+  for (const date of dates.filter(d => filter === 'all' || d === filter)) {
     const events = itineraryEventsForDate(t, date);
     html += '<section class="itinerary-day"><div class="itinerary-day-heading"><h3>' + esc(itineraryDateLabel(date)) +
       '</h3><button type="button" class="itinerary-day-add" data-it-action="add-day" data-date="' + esc(date) + '">＋</button></div>';
@@ -118,3 +132,4 @@ document.addEventListener('click', event => {
   if (itAction === 'up' || itAction === 'down') moveItineraryEvent(id, itAction === 'up' ? -1 : 1);
   else openItineraryEditor(itAction === 'edit' ? id : null, date);
 });
+
