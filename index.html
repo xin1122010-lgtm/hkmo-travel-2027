@@ -21,7 +21,11 @@
 .lodging-heading h2{margin:0}.lodging-heading button,.lodging-row button{padding:6px 9px;font-size:14px}
 .lodging-row{border-top:1px solid #e3d1bd;padding:10px 0;margin-top:4px}
 .lodging-row>div{min-width:0;overflow-wrap:anywhere}.lodging-row small{display:block}
-</style></head><style>.packing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.packing-grid .event{border:1px solid #e3d1bd;border-radius:12px;padding:8px}.packing-grid button{font-size:12px}.event{border-top:1px solid #e3d1bd;padding:10px 0}.event button{padding:5px 10px}header select{max-width:260px}nav{z-index:2}</style><body><header class="travel-header"><img class="travel-art" src="travel-art.svg" alt="" width="360" height="118"><small class="travel-eyebrow">TRAVEL MEMORIES</small><h1 id="title"></h1><div id="subtitle"></div><select id="trips"></select> <button onclick="newTrip()">＋ 新旅行</button> <button onclick="location.href=location.pathname+'?v=22'">開啟最新版</button></header><section id="weather-panel" class="weather-panel" aria-label="旅程天氣" hidden>
+</style><style>
+.settlement-row{border-top:1px solid #e3d1bd;padding:8px 0;overflow-wrap:anywhere}
+.settlement-row small{display:block}.settlement-row button{padding:5px 9px;font-size:14px;margin-top:5px}
+.settlement-status{display:inline-block;margin-left:8px;font-size:13px;background:#e7dbc9;color:#594637;border-radius:12px;padding:2px 8px}
+</style></head><style>.packing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.packing-grid .event{border:1px solid #e3d1bd;border-radius:12px;padding:8px}.packing-grid button{font-size:12px}.event{border-top:1px solid #e3d1bd;padding:10px 0}.event button{padding:5px 10px}header select{max-width:260px}nav{z-index:2}</style><body><header class="travel-header"><img class="travel-art" src="travel-art.svg" alt="" width="360" height="118"><small class="travel-eyebrow">TRAVEL MEMORIES</small><h1 id="title"></h1><div id="subtitle"></div><select id="trips"></select> <button onclick="newTrip()">＋ 新旅行</button> <button onclick="location.href=location.pathname+'?v=23'">開啟最新版</button></header><section id="weather-panel" class="weather-panel" aria-label="旅程天氣" hidden>
 <div class="weather-box">
 <div class="weather-heading"><h2>旅程天氣</h2><button id="weather-refresh" type="button">重新整理</button></div>
 <div id="weather-current" role="status" aria-live="polite"></div>
@@ -215,11 +219,27 @@ function expenseTransfers(b){
   }
   return result;
 }
+function expectedTransfer(b,from,to){
+  if(from===to)return 0;
+  return Math.max(0,Math.min(-b[from],b[to]))||0;
+}
 function renderExpenses(t){
   const people=names(t), balances=expenseBalances(t), transfers=expenseTransfers(balances);
   const money=n=>esc(t.currency)+' '+n.toFixed(2);
   const opts=people.map((v,i)=>'<option value="'+i+'">'+esc(v)+'</option>').join('');
   const total=t.expenses.filter(e=>e.type!=='transfer').reduce((a,e)=>a+e.n,0);
+  let history=[], prior=[];
+  for(const e of t.expenses){
+    if(e.type==='transfer'){
+      const expected=Number.isFinite(e.expected)?e.expected:expectedTransfer(expenseBalances({...t,expenses:prior}),e.p,e.to);
+      const remaining=Math.max(0,expected-e.n);
+      history.push('<div class="settlement-row"><strong>'+esc(people[e.p]||'旅伴')+' → '+esc(people[e.to]||'旅伴')+'</strong>'+
+        '<span class="settlement-status">'+(expected>0&&remaining<0.005?'已結算':expected>0&&remaining>=0.005?'已部分轉帳':'已轉帳／已還款')+'</span>'+
+        '<small>原應付 '+(expected>0?money(expected):'未記錄')+' · 已轉帳 '+money(e.n)+'</small>'+
+        (remaining>=0.005?'<small>當時剩餘 '+money(remaining)+'</small>':'')+'</div>');
+    }
+    prior.push(e);
+  }
   return card('新增分帳','<label>記帳方式<select id="expenseMode" onchange="expenseModeChanged()"><option value="equal">全員平均</option><option value="selected">指定分攤對象</option><option value="transfer">已還款／轉帳</option></select></label>'+
     field('名稱','desc','')+field('金額','amount','','number')+
     '<label id="payerLabel">付款人<select id="payer">'+opts+'</select></label>'+
@@ -227,11 +247,20 @@ function renderExpenses(t){
     '<label id="transferLabel" hidden>收款人<select id="transferTo">'+opts+'</select></label>'+
     '<button onclick="addExpense()">新增</button>')+
     card('分帳結果','<p>共同支出 '+money(total)+'</p>'+people.map((v,i)=>'<p>'+esc(v)+'　'+(Math.abs(balances[i])<0.005?'已結清':balances[i]>0?'應收 '+money(balances[i]):'應付 '+money(-balances[i]))+'</p>').join('')+
-      '<h3>建議轉帳</h3>'+(transfers.length?transfers.map(x=>'<p>'+esc(people[x.from])+' → '+esc(people[x.to])+'　'+money(x.n)+'</p>').join(''):'<p>目前無須轉帳</p>'))+
+      '<h3>建議轉帳</h3>'+(transfers.length?transfers.map(x=>'<div class="settlement-row"><strong>'+esc(people[x.from])+' → '+esc(people[x.to])+'</strong><small>'+money(x.n)+'</small>'+
+        '<button type="button" onclick="settleTransfer('+x.from+','+x.to+','+x.n+')">標記已轉帳</button></div>').join(''):'<p>目前無須轉帳</p>')+
+      '<h3>已轉帳／已還款紀錄</h3>'+(history.length?history.reverse().join(''):'<p>尚無轉帳紀錄</p>'))+
     card('明細',t.expenses.map((e,j)=>{
       const detail=e.type==='transfer'?esc(people[e.p])+' → '+esc(people[e.to]||'旅伴'):esc(people[e.p])+' 付款 · '+expenseShares(e,t).map(i=>esc(people[i])).join('、')+' 分攤';
       return '<div class="event"><strong>'+esc(e.d)+'</strong><br><small>'+detail+' · '+money(e.n)+'</small> <button onclick="removeExpense('+j+')">刪除</button></div>';
     }).join('')||'<p>尚無紀錄</p>');
+}
+function settleTransfer(from,to,n){
+  const t=trip(),current=expenseTransfers(expenseBalances(t)).find(x=>x.from===from&&x.to===to);
+  if(!current)return render(3);
+  if(!confirm(names(t)[from]+' 已轉帳 '+t.currency+' '+current.n.toFixed(2)+' 給 '+names(t)[to]+'？'))return;
+  t.expenses.push({d:'已轉帳／還款',type:'transfer',p:from,to,n:current.n,expected:current.n});
+  persist();render(3);
 }
 function expenseModeChanged(){
   const mode=$('expenseMode').value;
@@ -249,6 +278,7 @@ function addExpense(){
   if(mode==='transfer'){
     e.type='transfer';e.to=Number($('transferTo').value);
     if(e.to===p)return alert('付款人與收款人須不同');
+    e.expected=expectedTransfer(expenseBalances(t),p,e.to);
   }
   t.expenses.push(e);persist();render();
 }
