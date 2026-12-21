@@ -20,7 +20,7 @@
       try { author = localStorage.getItem('journal-author-' + id) || ''; } catch {}
       states.set(id, {entries:[], urls:{}, signedAt:0, signature:'', loadedAt:0, version:0,
         deleting:new Set(),
-        comments:[], commentDrafts:new Map(), commentOpen:new Map(), dirty:false,
+        comments:[], commentDrafts:new Map(), commentOpen:new Map(), entryOpen:new Map(), composeOpen:new Map(), kindFilter:"all", wallOpen:false, dirty:false,
         drafts:{photo:{kind:'place',title:'',author,note:'',files:[]},
           reflection:{kind:'reflection',title:'旅程心得',author,note:'',files:[]}},
         busy:{photo:false,reflection:false}, messages:{photo:'',reflection:''}, pending:null});
@@ -201,8 +201,10 @@
     const signature = JSON.stringify([photos, [...s.deleting]]);
     if (wall.dataset.signature === signature) return;
     wall.dataset.signature = signature;
-    const card = node('article',null,'journal-wall-card');
-    card.append(node('h2','旅程照片牆'));
+    const card = node('details',null,'journal-wall-card');
+    card.open = s.wallOpen;
+    card.addEventListener('toggle', () => { if (card.isConnected) s.wallOpen = card.open; });
+    card.append(node('summary','旅程照片牆 · ' + photos.length + ' 張'));
     if (!photos.length) {
       card.append(node('p','上傳後，照片會直接顯示在這裡。','journal-muted'));
     } else {
@@ -241,20 +243,29 @@
   function showEntries(t,s) {
     if (!visible(t.id)) return;
     showWall(t,s);
-    if (document.activeElement?.closest('.journal-comment-form')) { s.dirty = true; return; }
+    if (document.querySelector('.journal-comment-editor[open]') || document.activeElement?.closest('.journal-comment-form')) { s.dirty = true; return; }
     s.dirty = false;
     for (const key of ['photo','reflection']) {
       const host = document.getElementById('journal-' + key + '-entries');
       if (!host) continue;
       host.replaceChildren();
-      const entries = s.entries.filter(e => key === 'reflection' ? e.kind === 'reflection' : e.kind !== 'reflection');
+      const entries = s.entries.filter(e => key === 'reflection' ? e.kind === 'reflection' : e.kind !== 'reflection' && (s.kindFilter === 'all' || e.kind === s.kindFilter));
       if (!entries.length) { host.append(node('p','目前還沒有紀錄。','journal-muted')); continue; }
       for (const entry of entries) {
-        const article = node('div',null,'journal-entry');
-        article.append(node('strong', (kinds[entry.kind] || '') + ' · ' + entry.title),
-          node('small',entry.author + ' · ' + new Date(entry.created_at).toLocaleDateString('zh-TW'), 'journal-muted'));
-        if (entry.note) article.append(node('p',entry.note,'journal-note'));
-        if (entry.image_paths?.length) article.append(node('small','照片 ' + entry.image_paths.length + ' 張 · 顯示於上方照片牆','journal-muted'));
+        const article = node('details',null,'journal-entry');
+        article.open = s.entryOpen.get(entry.id) || false;
+        article.addEventListener('toggle', () => { if (article.isConnected) s.entryOpen.set(entry.id,article.open); });
+        const comments = s.comments.filter(c => c.memory_id === entry.id);
+        const summary = node('summary',null,'journal-entry-summary');
+        const heading = node('span',null,'journal-entry-heading');
+        heading.append(node('strong', (kinds[entry.kind] || '') + ' · ' + entry.title),
+          node('small',entry.author + ' · ' + new Date(entry.created_at).toLocaleDateString('zh-TW') +
+            ' · 📷 ' + (entry.image_paths || []).length + ' · 💬 ' + comments.length,'journal-muted'));
+        summary.append(heading);
+        const content = node('div',null,'journal-entry-content');
+        article.append(summary,content);
+        if (entry.note) content.append(node('p',entry.note,'journal-note'));
+        if (entry.image_paths?.length) content.append(node('small','照片顯示於上方照片牆','journal-muted'));
         const actions = node('div',null,'journal-actions');
         actions.append(button('編輯', () => {
           if (s.busy[key]) return;
@@ -262,6 +273,7 @@
           s.drafts[key] = {id:entry.id,kind:entry.kind,title:entry.title,author:entry.author,note:entry.note,files:[]};
           s.messages[key] = '';
           const formHost = document.getElementById('journal-' + key + '-form');
+          formHost.closest('details').open = true;
           bindForm(t,s,key,formHost); formHost.scrollIntoView({behavior:'smooth',block:'center'});
         }),button('刪除', async () => {
           if (!confirm('刪除這則紀錄及照片？')) return;
@@ -272,20 +284,23 @@
             await load(t,true);
           } catch (err) { alert(err.message || '刪除失敗。'); }
         }));
-        article.append(actions);
-        const comments = s.comments.filter(c => c.memory_id === entry.id);
+        content.append(actions);
         const thread = node('details',null,'journal-thread');
-        thread.open = s.commentOpen.has(entry.id) ? s.commentOpen.get(entry.id) : comments.length > 0;
+        thread.open = s.commentOpen.get(entry.id) || false;
         thread.append(node('summary','留言（' + comments.length + '）'));
-        thread.addEventListener('toggle', () => s.commentOpen.set(entry.id,thread.open));
+        thread.addEventListener('toggle', () => { if (thread.isConnected) s.commentOpen.set(entry.id,thread.open); });
         for (const comment of comments) {
           const line = node('div',null,'journal-comment');
           line.append(node('small',comment.author + ' · ' + new Date(comment.created_at).toLocaleDateString('zh-TW')),
-            node('p',comment.body,'journal-note'),button('刪除留言',async () => {
+            node('p',comment.body,'journal-note'));
+          const controls = node('div',null,'journal-actions');
+          controls.append(button('編輯留言', () => editComment(t,s,comment)),
+            button('刪除留言',async () => {
               if (!confirm('刪除這則留言？')) return;
               try { await api(t,{action:'delete_comment',id:comment.id}); s.version++; await load(t,true); }
               catch (err) { alert(err.message || '刪除失敗。'); }
             }));
+          line.append(controls);
           thread.append(line);
         }
         const draft = s.commentDrafts.get(entry.id) || {author:s.drafts.photo.author || '',body:''};
@@ -306,14 +321,46 @@
           send.disabled = true; status.textContent = '儲存中…';
           try {
             await api(t,{action:'comment',id:entry.id,author:draft.author,body:draft.body});
-            draft.body = ''; body.value = ''; s.version++; s.commentOpen.set(entry.id,true);
+            draft.body = ''; body.value = ''; s.composeOpen.set(entry.id,false); s.version++; s.commentOpen.set(entry.id,true);
             document.activeElement?.blur(); await load(t,true);
           } catch (err) { status.textContent = err.message || '留言失敗。'; }
           finally { send.disabled = false; }
         });
-        thread.append(form); article.append(thread); host.append(article);
+        const compose = node('details',null,'journal-compose');
+        compose.open = s.composeOpen.get(entry.id) || false;
+        compose.addEventListener('toggle', () => { if (compose.isConnected) s.composeOpen.set(entry.id,compose.open); });
+        compose.append(node('summary','新增留言'),form);
+        thread.append(compose); content.append(thread); host.append(article);
       }
     }
+  }
+  function editComment(t,s,comment) {
+    if (document.querySelector('.journal-comment-editor[open]')) return;
+    const dialog = node('dialog',null,'itinerary-dialog journal-comment-editor');
+    const form = node('form',null,'itinerary-form');
+    const label = node('label','留言內容'), body = node('textarea');
+    body.required = true; body.maxLength = 1000; body.rows = 4; body.value = comment.body;
+    label.append(body);
+    const status = node('p',null,'journal-muted'); status.setAttribute('role','status');
+    const actions = node('div',null,'itinerary-form-actions');
+    const cancel = button('取消', () => dialog.close());
+    const save = node('button','儲存修改','itinerary-save'); save.type = 'submit';
+    actions.append(cancel,save);
+    form.append(node('h2','編輯留言'),label,status,actions); dialog.append(form);
+    dialog.addEventListener('close', () => { dialog.remove(); if (s.dirty) showEntries(t,s); },{once:true});
+    form.addEventListener('submit',async e => {
+      e.preventDefault();
+      const value = body.value.trim();
+      if (!value) { status.textContent = '請填寫留言。'; return; }
+      save.disabled = true; cancel.disabled = true; status.textContent = '儲存中…';
+      try {
+        await api(t,{action:'update_comment',id:comment.id,body:value});
+        comment.body = value; s.version++; s.commentOpen.set(comment.memory_id,true);
+        dialog.close(); showEntries(t,s); await load(t,true);
+      } catch (err) { status.textContent = err.message || '更新失敗，請稍後重試。'; }
+      finally { save.disabled = false; cancel.disabled = false; }
+    });
+    document.body.append(dialog); dialog.showModal(); body.focus();
   }
   async function load(t, force) {
     const s = getState(t.id);
@@ -353,11 +400,17 @@
     const host = document.getElementById('journal-section');
     if (!host || !t) return;
     const s = getState(t.id);
-    host.innerHTML = '<article><h2>景點與美食照片</h2><p class="journal-muted">上傳旅途照片，記下店名、景點與心得。</p>' +
-      '<div id="journal-photo-form"></div><div id="journal-photo-entries"></div></article>' +
-      '<article><h2>這趟旅程的心得</h2><p class="journal-muted">每位旅伴都可以留下自己的旅行心得。</p>' +
-      '<div id="journal-reflection-form"></div><div id="journal-reflection-entries"></div></article>' +
+    host.innerHTML = '<article><h2>景點與美食照片</h2>' +
+      '<details class="journal-form-section"><summary>＋ 新增景點或美食紀錄</summary><div id="journal-photo-form"></div></details>' +
+      '<label class="journal-filter">分類<select id="journal-kind-filter"><option value="all">全部</option><option value="place">景點</option><option value="food">美食</option></select></label>' +
+      '<div id="journal-photo-entries"></div></article>' +
+      '<article><h2>這趟旅程的心得</h2>' +
+      '<details class="journal-form-section"><summary>＋ 新增旅程心得</summary><div id="journal-reflection-form"></div></details>' +
+      '<div id="journal-reflection-entries"></div></article>' +
       '<p id="journal-status" class="journal-muted" role="status"></p><button type="button" id="journal-reload">重新整理紀錄</button>';
+    const filter = document.getElementById('journal-kind-filter');
+    filter.value = s.kindFilter;
+    filter.addEventListener('change', () => { s.kindFilter = filter.value; showEntries(t,s); });
     for (const key of ['photo','reflection']) bindForm(t,s,key,document.getElementById('journal-' + key + '-form'));
     document.getElementById('journal-reload').addEventListener('click', () => load(t,true));
     showEntries(t,s); load(t,false);
@@ -368,4 +421,5 @@
     if (!document.hidden && tab === 5 && trip()) load(trip(),false);
   }, 30000);
 })();
+
 
