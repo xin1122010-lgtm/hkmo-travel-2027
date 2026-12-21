@@ -240,11 +240,32 @@
     }
     wall.replaceChildren(card);
   }
+  function rememberJournalPanels(t,s) {
+    const host = document.getElementById('journal-section');
+    if (!s || !host || host.dataset.tripId !== t?.id) return;
+    for (const entry of host.querySelectorAll('.journal-entry[data-entry-id]')) {
+      const id = entry.dataset.entryId;
+      s.entryOpen.set(id,entry.open);
+      const thread = entry.querySelector('.journal-thread');
+      const compose = entry.querySelector('.journal-compose');
+      if (thread) s.commentOpen.set(id,thread.open);
+      if (compose) s.composeOpen.set(id,compose.open);
+    }
+    for (const key of ['photo','reflection']) {
+      const section = document.getElementById('journal-' + key + '-form')?.closest('details');
+      if (section) s.formOpen = {...s.formOpen,[key]:section.open};
+    }
+  }
+  window.rememberJournalPanels = () => {
+    const id = document.getElementById('journal-section')?.dataset.tripId;
+    if (id) rememberJournalPanels({id},states.get(id));
+  };
   function showEntries(t,s) {
     if (!visible(t.id)) return;
     showWall(t,s);
     if (document.querySelector('.journal-comment-editor[open]') || document.activeElement?.closest('.journal-comment-form')) { s.dirty = true; return; }
     s.dirty = false;
+    rememberJournalPanels(t,s);
     for (const key of ['photo','reflection']) {
       const host = document.getElementById('journal-' + key + '-entries');
       if (!host) continue;
@@ -253,6 +274,7 @@
       if (!entries.length) { host.append(node('p','目前還沒有紀錄。','journal-muted')); continue; }
       for (const entry of entries) {
         const article = node('details',null,'journal-entry');
+        article.dataset.entryId = entry.id;
         article.open = s.entryOpen.get(entry.id) || false;
         article.addEventListener('toggle', () => { if (article.isConnected) s.entryOpen.set(entry.id,article.open); });
         const comments = s.comments.filter(c => c.memory_id === entry.id);
@@ -400,6 +422,7 @@
     const host = document.getElementById('journal-section');
     if (!host || !t) return;
     const s = getState(t.id);
+    host.dataset.tripId = t.id;
     host.innerHTML = '<article><h2>景點與美食照片</h2>' +
       '<details class="journal-form-section"><summary>＋ 新增景點或美食紀錄</summary><div id="journal-photo-form"></div></details>' +
       '<label class="journal-filter">分類<select id="journal-kind-filter"><option value="all">全部</option><option value="place">景點</option><option value="food">美食</option></select></label>' +
@@ -411,7 +434,11 @@
     const filter = document.getElementById('journal-kind-filter');
     filter.value = s.kindFilter;
     filter.addEventListener('change', () => { s.kindFilter = filter.value; showEntries(t,s); });
-    for (const key of ['photo','reflection']) bindForm(t,s,key,document.getElementById('journal-' + key + '-form'));
+    for (const key of ['photo','reflection']) {
+      const formHost = document.getElementById('journal-' + key + '-form');
+      formHost.closest('details').open = !!s.formOpen?.[key];
+      bindForm(t,s,key,formHost);
+    }
     document.getElementById('journal-reload').addEventListener('click', () => load(t,true));
     showEntries(t,s); load(t,false);
   }
