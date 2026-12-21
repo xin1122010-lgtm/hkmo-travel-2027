@@ -44,3 +44,6 @@
 
 .itinerary-filter,.journal-filter{display:flex;align-items:center;gap:10px;font-size:15px;margin:4px 0 12px;padding:0}
 .itinerary-filter select,.journal-filter select{flex:1;min-width:0;width:auto;margin:0;padding:8px}
+
+.itinerary-hotel{font-size:15px;padding:8px 12px;margin:4px 0 10px;box-shadow:none;border:1px solid #d4bda2;border-radius:12px;background:#f8e7cd}
+.lodging-note{display:block}.itinerary-checkout{font-size:14px;color:#806d5e;margin:4px 0 8px}
