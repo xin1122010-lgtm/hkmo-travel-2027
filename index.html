@@ -16,7 +16,12 @@
 .packing-line span{overflow-wrap:anywhere}
 .packing-line input:checked+span{color:#806d5e;text-decoration:line-through}
 .packing-delete{padding:4px 8px}
-</style></head><style>.packing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.packing-grid .event{border:1px solid #e3d1bd;border-radius:12px;padding:8px}.packing-grid button{font-size:12px}.event{border-top:1px solid #e3d1bd;padding:10px 0}.event button{padding:5px 10px}header select{max-width:260px}nav{z-index:2}</style><body><header class="travel-header"><img class="travel-art" src="travel-art.svg" alt="" width="360" height="118"><small class="travel-eyebrow">TRAVEL MEMORIES</small><h1 id="title"></h1><div id="subtitle"></div><select id="trips"></select> <button onclick="newTrip()">＋ 新旅行</button> <button onclick="location.href=location.pathname+'?v=21'">開啟最新版</button></header><section id="weather-panel" class="weather-panel" aria-label="旅程天氣" hidden>
+</style><style>
+.lodging-heading,.lodging-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lodging-heading h2{margin:0}.lodging-heading button,.lodging-row button{padding:6px 9px;font-size:14px}
+.lodging-row{border-top:1px solid #e3d1bd;padding:10px 0;margin-top:4px}
+.lodging-row>div{min-width:0;overflow-wrap:anywhere}.lodging-row small{display:block}
+</style></head><style>.packing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.packing-grid .event{border:1px solid #e3d1bd;border-radius:12px;padding:8px}.packing-grid button{font-size:12px}.event{border-top:1px solid #e3d1bd;padding:10px 0}.event button{padding:5px 10px}header select{max-width:260px}nav{z-index:2}</style><body><header class="travel-header"><img class="travel-art" src="travel-art.svg" alt="" width="360" height="118"><small class="travel-eyebrow">TRAVEL MEMORIES</small><h1 id="title"></h1><div id="subtitle"></div><select id="trips"></select> <button onclick="newTrip()">＋ 新旅行</button> <button onclick="location.href=location.pathname+'?v=22'">開啟最新版</button></header><section id="weather-panel" class="weather-panel" aria-label="旅程天氣" hidden>
 <div class="weather-box">
 <div class="weather-heading"><h2>旅程天氣</h2><button id="weather-refresh" type="button">重新整理</button></div>
 <div id="weather-current" role="status" aria-live="polite"></div>
@@ -117,7 +122,7 @@ function render(i=tab){rememberPanels();tab=i;let t=trip();window.updateWeather?
 if(i===0)h=renderItinerary(t);
 if(i===1)h=renderFoodPage(t);
 if(i===4)h=renderPacking(t);
-if(i===2)h=card('住宿與交通',field('住宿','hotel',t.hotel)+'<a href="'+map(t.hotel)+'" target="_blank" rel="noopener">住宿地圖</a><label>交通備註<textarea id="transport" rows="5">'+esc(t.transport)+'</textarea></label><button onclick="saveTransport()">儲存</button>');
+if(i===2)h=renderLodging(t);
 if(i===3)h=renderExpenses(t);
 if(i===5)h='<div id="journal-wall"></div>'+card('旅行筆記','<details class="journal-form-section" data-panel-key="'+esc(t.id+':travel-note')+'"'+(panelStates.get(t.id+':travel-note')?' open':'')+'><summary>'+(t.note?'查看／編輯旅行筆記':'撰寫旅行筆記')+'</summary><textarea rows="6" oninput="trip().note=this.value;persist()">'+esc(t.note)+'</textarea></details>')+ '<div id="journal-section"></div>';
 if(i===6)h=card('旅行設定',field('旅行名稱','name',t.name)+field('出發日期','start',t.start,'date')+field('回程日期','end',t.end,'date')+field('人數','count',t.n,'number')+currencySelect(t)+names(t).map((v,j)=>field('旅伴 '+(j+1)+' 名稱','person'+j,v)).join('')+'<button onclick="saveSettings()">儲存設定</button>')+card('共同編輯與備份','<p>邀請旅伴後，對方可編輯行程、美食、分帳、清單、筆記與照片心得。</p>'+(t._ownerToken?'<button onclick="shareTrip()">複製這趟旅行的邀請連結</button><p id="shareStatus"></p>':'<small>這趟旅行由旅伴分享給你，可共同編輯。</small>')+'<button onclick="backup()">匯出 JSON 備份（不含照片紀錄、心得與留言）</button><p>匯入備份（取代目前所有旅行資料）</p><input type="file" accept=".json,application/json" onchange="restore(this)">'+(t._ownerToken?'<button onclick="deleteTrip()">刪除此旅行</button>':'<button onclick="leaveTrip()">從此裝置移除</button>')+'<p><small>資料會同步到雲端，並保留在此瀏覽器作為離線備份。</small></p>');
@@ -134,6 +139,48 @@ function renderPacking(t){
 function togglePackingEdit(){const id=trip().id;if(packingEdit.has(id))packingEdit.delete(id);else packingEdit.add(id);render(4)}
 function updatePackingProgress(){const t=trip(),n=t.packing.filter(e=>e.done).length;$('packing-count').textContent='已完成 '+n+' / '+t.packing.length;$('packing-progress').value=n}
 function addPackingItem(e){e.preventDefault();const name=$('item').value.trim();if(!name)return;trip().packing.push({name,done:false});persist();render(4)}
+
+function tripHotels(t){
+  if(Array.isArray(t.hotels))return t.hotels;
+  return t.hotel?[{id:'legacy',name:t.hotel,checkIn:t.start||'',checkOut:t.end||'',note:''}]:[];
+}
+function hotelOnDate(t,date){
+  return tripHotels(t).filter(h=>h.checkIn&&h.checkOut&&date>=h.checkIn&&date<h.checkOut);
+}
+function renderLodging(t){
+  const hotels=tripHotels(t);
+  return '<article class="lodging-page"><div class="lodging-heading"><h2>🏨 住宿安排</h2><button type="button" onclick="editHotel()">＋ 新增飯店</button></div>'+
+    (hotels.length?hotels.map(h=>'<div class="lodging-row"><div><strong>'+esc(h.name)+'</strong><small>'+esc(h.checkIn||'未定')+' 入住 ～ '+esc(h.checkOut||'未定')+' 退房</small>'+
+      (h.note?'<small>'+esc(h.note)+'</small>':'')+'</div><button type="button" onclick="editHotel(this.dataset.id)" data-id="'+esc(h.id)+'">編輯</button></div>').join(''):'<p>尚未新增飯店</p>')+
+    '</article><article><h2>交通備註</h2><textarea id="transport" rows="4">'+esc(t.transport||'')+'</textarea><button type="button" onclick="trip().transport=$(&quot;transport&quot;).value;persist();alert(&quot;已儲存&quot;)">儲存交通備註</button></article>';
+}
+function editHotel(id){
+  const t=trip();if(!t||document.querySelector('.itinerary-dialog[open]'))return;
+  const hotels=tripHotels(t),old=hotels.find(h=>h.id===id);
+  if(id&&!old)return;
+  const h=old||{name:'',checkIn:t.start||'',checkOut:t.end||'',note:''};
+  const dialog=document.createElement('dialog');dialog.className='itinerary-dialog';
+  dialog.innerHTML='<form class="itinerary-form"><h2>'+(old?'編輯飯店':'新增飯店')+'</h2>'+
+    '<label>飯店名稱<input name="name" required maxlength="200" value="'+esc(h.name)+'"></label>'+
+    '<label>入住日期<input name="checkIn" type="date" required value="'+esc(h.checkIn)+'"></label>'+
+    '<label>退房日期<input name="checkOut" type="date" required value="'+esc(h.checkOut)+'"></label>'+
+    '<label>住宿備註<textarea name="note" rows="3">'+esc(h.note||'')+'</textarea></label>'+
+    '<div class="itinerary-form-actions"><button type="button" data-cancel>取消</button>'+
+    (old?'<button type="button" data-delete>刪除</button>':'')+'<button type="submit" class="itinerary-save">儲存</button></div></form>';
+  const form=dialog.querySelector('form');
+  dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+  const del=dialog.querySelector('[data-delete]');
+  if(del)del.onclick=()=>{if(confirm('刪除這筆住宿？')){t.hotels=hotels.filter(x=>x.id!==id);persist();dialog.close();render(2)}};
+  form.onsubmit=e=>{
+    e.preventDefault();const f=form.elements,name=f.name.value.trim(),checkIn=f.checkIn.value,checkOut=f.checkOut.value;
+    if(!name)return;
+    if(checkOut<=checkIn){alert('退房日期需晚於入住日期');return}
+    const item={id:old?old.id:uid(),name,checkIn,checkOut,note:f.note.value.trim()};
+    t.hotels=old?hotels.map(x=>x.id===id?item:x):[...hotels,item];
+    persist();dialog.close();render(2);
+  };
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+}
 function editEvent(id){openItineraryEditor(id)}
 
 function expenseShares(e,t){
